@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clicklat live</title>
+<style>
+:root {
+	color-scheme: light;
+	--plane: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+	--ring: rgba(11,11,11,.10); --series: #257de0; --press: #2370cd; --critical: #dc3c3d; --good: #0aac23; --warning: #fbb315;
+	--wash: rgba(37,125,224,.10);
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		color-scheme: dark;
+		--plane: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+		--ring: rgba(255,255,255,.10); --series: #338ced; --press: #2370cd; --wash: rgba(51,140,237,.16);
+	}
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; }
+h1 { font-size: 20px; line-height: 1.2; margin: 0; }
+h2 { font-size: 15px; font-weight: 600; margin: 0; }
+button, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; min-height: 36px; padding: 0 12px; }
+select { padding: 0 8px; }
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--ink-2); }
+button:disabled, select:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--press); border-color: var(--press); color: #fff; font-weight: 600; }
+button[aria-pressed=true] { background: var(--wash); border-color: var(--series); }
+:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+header .grow { flex: 1; }
+#demoTag { border: 1px solid var(--axis); border-radius: 999px; padding: 2px 10px; font-size: 13px; }
+#state { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#state i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink-2); flex: none; }
+#state[data-s=ok] i { background: var(--good); border-color: var(--good); }
+#state[data-s=wait] i { background: var(--warning); border-color: var(--warning); }
+#state[data-s=bad] i { background: var(--critical); border-color: var(--critical); border-radius: 2px; }
+#stateText { overflow-wrap: anywhere; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; }
+.controls label { display: grid; gap: 3px; font-size: 13px; color: var(--ink-2); }
+.hint { color: var(--ink-2); font-size: 13px; margin: 0; }
+
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; margin: 0; min-width: 0; }
+.figures { display: grid; grid-template-columns: minmax(200px, 1.3fr) 4fr; gap: 16px 24px; align-items: center; }
+.k { color: var(--ink-2); font-size: 13px; }
+#devName { font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+#devNote { margin-top: 2px; }
+#last { font-size: 52px; line-height: 1.1; font-weight: 600; letter-spacing: -.01em; }
+#last small, .v small { font-size: .5em; font-weight: 400; color: var(--ink-2); margin-left: .25em; letter-spacing: 0; }
+.v small { font-size: .65em; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; margin: 0; }
+.tiles dd { margin: 0; }
+#devTiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#lampNote { margin-top: 12px; }
+.v { font-size: 22px; font-weight: 600; white-space: nowrap; }
+.charts { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+.plot { position: relative; margin-top: 8px; }
+.plot svg { display: block; width: 100%; height: 280px; border-radius: 4px; }
+.plot text { font-size: 12px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.plot .avg { fill: var(--ink); font-weight: 600; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--ink-2); padding: 0 24px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 9px; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.14); }
+.tip b { display: block; font-size: 14px; }
+.tip span { color: var(--ink-2); }
+
+details summary { cursor: pointer; font-weight: 600; }
+.scroll { overflow: auto; max-height: 300px; margin-top: 10px; }
+table { border-collapse: collapse; min-width: 320px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 18px 4px 0; border-bottom: 1px solid var(--grid); }
+th { position: sticky; top: 0; background: var(--surface); font-weight: 600; font-size: 13px; }
+#log { margin: 0; font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#usb { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+#usb .alert { color: var(--ink); font-weight: 600; }
+@media (max-width: 860px) { .charts, .figures { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .tiles, #devTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<main>
+	<header>
+		<h1>clicklat</h1>
+		<span id="demoTag" hidden>Demo: simulated data</span>
+		<div id="state" role="status"><i></i><span id="stateText"></span></div>
+		<span class="grow"></span>
+		<button id="demo">Try demo</button>
+		<button id="connect" class="primary">Connect board</button>
+	</header>
+
+	<section class="card figures" id="dev" aria-label="Connected mouse" hidden>
+		<div><div class="k">Connected mouse</div><div id="devName"></div><p class="hint" id="devNote"></p></div>
+		<dl class="tiles" id="devTiles"></dl>
+	</section>
+
+	<section class="controls" aria-label="Controls">
+		<button id="auto" aria-pressed="false" title="The board presses the button itself through PA1">Auto-click: off</button>
+		<label>Press is a<select id="edge"><option value="falling">falling edge</option><option value="rising">rising edge</option></select></label>
+		<label>PA0 pull<select id="pull"><option value="no pull">none</option><option value="pull-up">up</option><option value="pull-down">down</option></select></label>
+		<label>Switch lamp (PB0)<select id="lamp"><option value="not used">not wired</option><option value="high">lit when high</option><option value="low">lit when low</option></select></label>
+		<label>Measure<select id="timing"><option value="clicks">clicks</option><option value="motion">motion</option></select></label>
+		<label>Show<select id="window"><option value="0">whole run</option><option value="1000">last 1,000</option><option value="100">last 100</option></select></label>
+		<button id="clear">New run</button>
+		<button id="save">Save CSV</button>
+		<button id="reenum" title="Reset the mouse's USB port and detect it again">Re-detect mouse</button>
+		<button id="dump" title="The next 16 raw USB reports appear in the messages below">Show raw reports</button>
+	</section>
+	<p class="hint" id="motionHint" hidden><strong>Measuring motion:</strong> wire PA0 to the sensor's MOTION pin, not to the switch. Nudge the mouse, then let it rest: each start of a movement after 50 ms of rest gives one result. Keep PA1 off the MOTION pin.</p>
+	<p class="hint">Changing the edge, pull, switch lamp or measurement also starts a new run. Save CSV includes every run since this page was opened.</p>
+
+	<section class="card figures" aria-label="Results">
+		<div><div class="k" id="lastKey">Last click</div><div id="last">–</div></div>
+		<div><dl class="tiles" id="tiles"></dl><p class="hint" id="lampNote"></p></div>
+	</section>
+
+	<div class="charts">
+		<figure class="card">
+			<h2 id="scatterTitle"></h2>
+			<div class="plot" id="scatter"></div>
+		</figure>
+		<figure class="card">
+			<h2 id="histTitle"></h2>
+			<div class="plot" id="hist"></div>
+			<p class="hint" id="histNote" hidden></p>
+		</figure>
+	</div>
+
+	<div class="card" id="usb" aria-label="USB counters"></div>
+
+	<details class="card" id="tableBox">
+		<summary id="tableTitle"></summary>
+		<div class="scroll"><table><thead><tr><th scope="col">Number</th><th scope="col">Latency (µs)</th><th scope="col" id="hiddenCol" hidden>Hidden (µs)</th><th scope="col">Time</th></tr></thead><tbody id="rows"></tbody></table></div>
+		<p class="hint">Newest first, up to 200 rows. Save CSV has all of them.</p>
+	</details>
+	<details class="card">
+		<summary>Messages from the board</summary>
+		<div class="scroll"><pre id="log"></pre></div>
+	</details>
+</main>
+
+<script id="core">
+/* Everything without a DOM: tests/web.mjs runs this block in Node on text from the real firmware. */
+const Core = (() => {
+	const PATTERNS = [
+		/* Seventh field: hidden time, empty when unknown; older firmware has six. The end of a cut seven-field line can look
+		   like a six-field one, but then its latency is not between its minimum and maximum. */
+		["sample", /^(\d+),(-?\d+\.\d)(?:,-?\d+\.\d){2},(-?\d+\.\d),(-?\d+\.\d)(?:,(\d+\.\d)?)?$/,
+			m => +m[2] >= +m[3] && +m[2] <= +m[4] ? { n: +m[1], us: +m[2], hidden: m[5] === undefined ? null : +m[5] } : { type: "junk" }],
+		["header", /^n,latency_us,/, () => ({})],
+		["device", /^# device ([0-9A-F]{4}):([0-9A-F]{4}) "(.*)", (full speed|high speed|low speed|\?), interface (\d+), polled every (\d+) us, (\d+) buttons, report ID (\d+)$/,
+			m => ({ id: m[1] + ":" + m[2], name: m[3], speed: m[4], itf: +m[5], intervalUs: +m[6], buttons: +m[7], reportId: +m[8] })],
+		["unusable", /^# device not usable: (.*)$/, m => ({ reason: m[1] })],
+		["nodevice", /^# no device on P6$/, () => ({})],
+		["setup", /^# input PA0: press = (rising|falling) edge, (no pull|pull-up|pull-down), now (high|low) \| timing (motion|clicks) \| auto-trigger (on|off)$/,
+			m => ({ edge: m[1], pull: m[2], level: m[3], timing: m[4], auto: m[5] === "on" })],
+		["lamp", /^# switch lamp PB0: (?:(not used)|lit = (high|low), (?:no pulses|pulse every (\d+\.\d) us) \| hidden time avg (\d+\.\d) us over (\d+) clicks)$/,
+			m => ({ lit: m[1] || m[2], periodUs: m[3] === undefined ? null : +m[3] })],
+		["stats", /^# n (\d+), avg .* \| (?:clicks|movements) without report (\d+), reports without (?:click|edge) (\d+)$/,
+			m => ({ n: +m[1], missed: +m[2], orphan: +m[3] })],
+		["usb", /^# usb: reports (\d+), empty polls (\d+), errors (\d+), repeats (\d+), overruns (\d+)$/,
+			m => ({ reports: +m[1], empty: +m[2], errors: +m[3], repeats: +m[4], overruns: +m[5] })],
+		["missed", /^# (?:click|movement) without a report within/, () => ({})],
+		["message", /^# ?(.*)$/, () => ({})],
+	];
+	function parseLine(line) {
+		for (const [type, re, f] of PATTERNS) {
+			const m = re.exec(line);
+			if (m) return { type, line, ...f(m) };
+		}
+		return { type: "junk", line };	/* e.g. half a line after connecting */
+	}
+	/* Serial data arrives in arbitrary pieces. */
+	function lineSplitter(onLine) {
+		let rest = "";
+		return text => {
+			const parts = (rest + text).split("\n");
+			rest = parts.pop().slice(-1000);
+			for (const p of parts) {
+				const l = p.replace(/\r$/, "");
+				if (l) onLine(l);
+			}
+		};
+	}
+	function quantile(sorted, q) {
+		const i = (sorted.length - 1) * q, k = Math.floor(i);
+		return sorted[k] + (i - k) * ((sorted[k + 1] ?? sorted[k]) - sorted[k]);
+	}
+	function summary(us) {
+		const n = us.length;
+		if (!n) return null;
+		const s = Float64Array.from(us).sort();
+		let sum = 0, sq = 0;
+		for (const v of s) sum += v;
+		const mean = sum / n;
+		for (const v of s) sq += (v - mean) ** 2;
+		return { n, mean, sd: Math.sqrt(sq / n), min: s[0], max: s[n - 1], median: quantile(s, .5), p95: quantile(s, .95), p99: quantile(s, .99), sorted: s };
+	}
+	/* The switch was pressed up to `hidden` us before PA0 showed it. Only clicks where that is known count here. */
+	function correction(samples) {
+		const k = samples.filter(s => s.hidden !== null), n = k.length;
+		if (!n) return null;
+		const lo = k.reduce((a, s) => a + s.us, 0) / n, hidden = k.reduce((a, s) => a + s.hidden, 0) / n;
+		return { n, hidden, lo, mean: lo + hidden / 2, hi: lo + hidden };
+	}
+	function niceStep(raw, steps = [1, 2, 5, 10]) {
+		const p = 10 ** Math.floor(Math.log10(raw));
+		return p * steps.find(k => k * p >= raw * (1 - 1e-9));
+	}
+	function ticks(lo, hi, count) {
+		const step = niceStep((hi - lo) / count), out = [];
+		for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) out.push(i * step + 0);	/* + 0: no "-0" */
+		return { step, at: out };
+	}
+	/* Values in ms. A few far-off clicks must not flatten the rest into one bar: they are counted, not drawn. */
+	function histogram(sum, maxBins) {
+		const lo = sum.min / 1000, top = sum.max / 1000, mid = sum.median / 1000, p99 = sum.p99 / 1000;
+		const limit = mid + 4 * Math.max(p99 - mid, .05);
+		const hi = sum.n >= 50 && top > limit ? limit : top;
+		const width = niceStep(Math.max((hi - lo) / maxBins, .01), [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]);
+		const first = Math.floor(lo / width + 1e-9), n = Math.min(Math.floor(hi / width + 1e-9) - first + 1, maxBins + 2);
+		const bins = Array.from({ length: n }, (_, i) => ({ from: (first + i) * width, to: (first + i + 1) * width, count: 0 }));
+		let above = 0;
+		for (const v of sum.sorted) {
+			const i = Math.floor(v / 1000 / width + 1e-9) - first;
+			if (i < n) bins[Math.max(i, 0)].count++;
+			else above++;
+		}
+		return { bins, width, above };
+	}
+	const ms = us => {
+		const v = us / 1000;
+		return v.toFixed(Math.abs(v) < 10 ? 3 : 2);
+	};
+	return { parseLine, lineSplitter, summary, correction, ticks, histogram, ms };
+})();
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const USB_ID = { usbVendorId: 0x1209, usbProductId: 0x0001 };	/* src/cdc.c */
+const POLL_MS = 1000;
+
+/* ---- state ---- */
+const runs = [];		/* { device, samples: [{ n, us, hidden, time }] } */
+let link = null;		/* { send(keys), close() } */
+let device = null, reason = "", setup = null, lamp = null, counts = null, usb = null, usbRate = null, peak = 0, problem = "";
+let logLines = [], lastLogged = {}, dirty = false;
+let clearing = false;		/* we told the board to clear; results still on their way belong to the old run */
+const run = () => runs[runs.length - 1];
+const isMotion = () => (setup ? setup.timing : run().measure) === "motion";
+const noun = n => (isMotion() ? "movement" : "click") + (n === 1 ? "" : "s");
+function newRun() {
+	if (!runs.length || run().samples.length) runs.push({ samples: [] });
+	counts = null;
+	hover.scatter = hover.hist = null;
+}
+
+/* ---- lines from the board ---- */
+function onLine(line) {
+	const e = Core.parseLine(line);
+	switch (e.type) {
+	case "sample": {
+		const s = run().samples;
+		if (s.length && e.n <= s[s.length - 1].n) newRun();	/* the board restarted or was cleared elsewhere */
+		run().samples.push({ n: e.n, us: e.us, hidden: e.hidden, time: new Date() });
+		run().measure = setup ? setup.timing : "";
+		run().device = device ? device.id + " " + device.name : "";
+		break;
+	}
+	case "header":
+		if (clearing) newRun();
+		clearing = false;
+		break;
+	case "device":
+		if (!device || device.line !== e.line) { usb = usbRate = null; peak = 0; }	/* another mouse: its own rates */
+		device = e;
+		reason = "";
+		break;
+	case "unusable": device = null; reason = e.reason; break;
+	case "nodevice": device = null; reason = ""; usb = usbRate = null; break;
+	case "setup":
+		setup = e;
+		if (run().samples.length && run().measure && run().measure !== e.timing) newRun();	/* switched on the board: it cleared too */
+		break;
+	case "lamp": lamp = e; break;
+	case "stats": counts = e; break;
+	case "usb": {
+		const now = performance.now();
+		if (usb && e.reports + e.empty >= usb.reports + usb.empty && now - usb.at > 200) {
+			const s = (now - usb.at) / 1000;
+			const got = e.reports - usb.reports, polls = got + e.empty - usb.empty;
+			/* The board polls on its own clock, so reports per poll gives a steadier rate than the PC's timing of these lines. */
+			usbRate = { reports: device && polls ? got / polls * 1e6 / device.intervalUs : got / s, polls: polls / s };
+			peak = Math.max(peak, usbRate.reports);
+		}
+		usb = { ...e, at: now };
+		break;
+	}
+	case "missed": if (link) link.send("s"); break;
+	}
+	/* The page asks for the status every second: log it only when it says something new. */
+	const status = ["device", "unusable", "nodevice", "setup", "lamp"].includes(e.type);
+	const key = ["setup", "lamp"].includes(e.type) ? e.type : "device";
+	const shown = e.type === "setup" ? line.replace(/, now \w+/, "") : e.type === "lamp" ? line.replace(/, (no pulses|pulse every).*/, "") : line;
+	if (status ? lastLogged[key] !== shown : ["message", "missed"].includes(e.type)) {
+		if (status) lastLogged[key] = shown;
+		logLines.push(new Date().toLocaleTimeString() + "  " + shown.replace(/^# ?/, ""));
+		if (logLines.length > 500) logLines.shift();
+	}
+	redraw();
+}
+
+/* ---- the board over Web Serial ---- */
+let wanted = false;		/* reconnect by ourselves until the user disconnects */
+
+async function openPort(port) {
+	if (link) return;
+	const split = Core.lineSplitter(onLine), dec = new TextDecoder(), enc = new TextEncoder();
+	let reader = null, closing = false, writer = null;
+	const me = link = {
+		send: keys => writer && writer.write(enc.encode(keys)).catch(() => {}),
+		close: async () => { closing = true; if (reader) await reader.cancel().catch(() => {}); },
+	};
+	try {
+		await port.open({ baudRate: 115200, bufferSize: 65536 });
+	} catch (err) {
+		link = null;
+		problem = "Could not open the serial port. Close any other program that uses it, then try again.";
+		console.warn(err);
+		return redraw();
+	}
+	writer = port.writable.getWriter();
+	problem = "";
+	wanted = true;
+	attached();
+	while (port.readable && !closing) {	/* a new readable replaces the old one after a line error */
+		reader = port.readable.getReader();
+		try {
+			for (;;) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				split(dec.decode(value, { stream: true }));
+			}
+		} catch (err) {
+			console.warn(err);
+		} finally {
+			reader.releaseLock();
+		}
+	}
+	writer.releaseLock();
+	await port.close().catch(() => {});
+	if (link === me) detached();
+}
+
+function attached() {
+	newRun();
+	link.send("s");
+	link.timer = setInterval(() => link && link.send("s"), POLL_MS);
+	redraw();
+}
+
+function detached() {
+	clearInterval(link.timer);
+	link = device = setup = lamp = usb = usbRate = null;
+	clearing = false;
+	reason = "";
+	lastLogged = {};
+	redraw();
+}
+
+const isBoard = port => {
+	const i = port.getInfo();
+	return i.usbVendorId === USB_ID.usbVendorId && i.usbProductId === USB_ID.usbProductId;
+};
+
+$("connect").onclick = async () => {
+	if (link) {
+		wanted = false;
+		return link.close();
+	}
+	try {
+		await openPort(await navigator.serial.requestPort({ filters: [USB_ID] }));
+	} catch (err) {
+		if (err.name !== "NotFoundError") {	/* NotFoundError: the user closed the list */
+			problem = err.message;
+			redraw();
+		}
+	}
+};
+
+if (navigator.serial) {
+	navigator.serial.addEventListener("connect", e => { if (wanted && !link && isBoard(e.target)) openPort(e.target); });
+	navigator.serial.getPorts().then(ports => {	/* allowed on an earlier visit */
+		const p = ports.find(isBoard);
+		if (p && !link) openPort(p);
+	});
+}
+
+/* ---- demo: a pretend board that prints what the firmware prints ---- */
+function startDemo() {
+	const st = { edge: 0, pull: 0, lamp: 0, timing: 0, auto: true, reports: 0, empty: 0, missed: 0, xs: [], hidden: [] };
+	let at = 0, stop = false, t0 = performance.now();
+	const say = l => { if (!stop) onLine(l); };
+	const d1 = v => v.toFixed(1);
+	const status = () => {
+		const polls = Math.round((performance.now() - t0) * 8);
+		t0 = performance.now();
+		st.reports += Math.round(polls / 9);
+		st.empty += polls - Math.round(polls / 9);
+		say('# device 1209:0001 "Demo mouse 8K", high speed, interface 0, polled every 125 us, 5 buttons, report ID 0');
+		say(`# input PA0: press = ${["falling", "rising"][st.edge]} edge, ${["no pull", "pull-up", "pull-down"][st.pull]}, now high | timing ${["clicks", "motion"][st.timing]} | auto-trigger ${st.auto ? "on" : "off"}`);
+		const mean = st.hidden.length ? st.hidden.reduce((a, b) => a + b) / st.hidden.length : 0;
+		say("# switch lamp PB0: " + ["not used", `lit = high, pulse every 125.0 us | hidden time avg ${d1(mean)} us over ${st.hidden.length} clicks`, "lit = low, no pulses | hidden time avg 0.0 us over 0 clicks"][st.lamp]);
+		say(`# n ${st.xs.length}, avg 0.0, stdev 0.0, min 0.0, max 0.0 us | ${st.timing ? "movements" : "clicks"} without report ${st.missed}, reports without ${st.timing ? "edge" : "click"} 0`);
+		say(`# usb: reports ${st.reports}, empty polls ${st.empty}, errors 0, repeats 0, overruns 0`);
+	};
+	const click = () => {
+		if (Math.random() < .004) {
+			st.missed++;
+			return say(`# ${st.timing ? "movement" : "click"} without a report within 500 ms`);
+		}
+		const v = (st.timing ? 380 : 610) + Math.random() * 500 + (Math.random() < .06 ? 1000 * Math.ceil(Math.random() * 2) : 0) - 60 * Math.log(1 - Math.random());
+		st.xs.push(v);
+		const s = Core.summary(st.xs);
+		let hidden = "";
+		if (st.lamp === 1 && !st.auto && !st.timing) {
+			st.hidden.push(125 + Math.random() * 35);
+			hidden = d1(st.hidden[st.hidden.length - 1]);
+		}
+		say([st.xs.length, d1(v), d1(s.mean), d1(s.sd), d1(s.min), d1(s.max), hidden].join(","));
+	};
+	link = {
+		demo: true,
+		close: async () => { stop = true; clearInterval(at); detached(); },
+		send: keys => {
+			for (const k of keys) {
+				if (k === "t") st.auto = !st.auto;
+				if (k === "e") st.edge ^= 1;
+				if (k === "p") st.pull = (st.pull + 1) % 3;
+				if (k === "o") { st.lamp = (st.lamp + 1) % 3; st.auto = !st.lamp && !st.timing; }	/* no hidden time with auto-click */
+				if (k === "m") { st.timing ^= 1; st.auto = false; }
+				if ("cepmo".includes(k)) { st.xs = []; st.hidden = []; st.missed = 0; say("n,latency_us,avg_us,stdev_us,min_us,max_us,hidden_us"); }
+				if (k === "d") for (let i = 0; i < 16; i++) say("# report 00 " + ["03 00 FE FF 00 00", "02 00 FF FF 00 00"][i & 1]);
+			}
+			status();
+		},
+	};
+	problem = "";
+	attached();
+	for (let i = 0; i < 180; i++) click();
+	at = setInterval(() => (st.auto || st.timing || st.lamp) && click(), 210);	/* demo movements, and clicks with the lamp, come by themselves */
+}
+$("demo").onclick = startDemo;
+
+/* ---- controls ---- */
+const command = (keys, fresh) => {
+	if (!link || !keys) return;
+	if (fresh) clearing = true;
+	link.send(keys);
+	redraw();
+};
+const PULLS = ["no pull", "pull-up", "pull-down"];
+$("auto").onclick = () => command("t");
+$("edge").onchange = () => command(setup && setup.edge !== $("edge").value ? "e" : "", true);
+$("timing").onchange = () => command(setup && setup.timing !== $("timing").value ? "m" : "", true);
+$("pull").onchange = () => {	/* the board only knows "next" */
+	if (setup) command("p".repeat((PULLS.indexOf($("pull").value) - PULLS.indexOf(setup.pull) + 3) % 3), true);
+};
+const LAMPS = ["not used", "high", "low"];
+$("lamp").onchange = () => {
+	if (lamp) command("o".repeat((LAMPS.indexOf($("lamp").value) - LAMPS.indexOf(lamp.lit) + 3) % 3), true);
+};
+$("clear").onclick = () => command("c", true);
+$("reenum").onclick = () => command("r");
+$("dump").onclick = () => { command("d"); $("log").closest("details").open = true; };
+$("window").onchange = () => redraw();
+$("save").onclick = () => {
+	const q = s => '"' + s.replace(/"/g, '""').replace(/^[=+\-@]/, "'$&") + '"';
+	const rows = ["run,measured,number,latency_us,time,device,hidden_us"];
+	runs.filter(r => r.samples.length).forEach((r, i) => {
+		for (const s of r.samples) rows.push([i + 1, r.measure || "", s.n, s.us, s.time.toISOString(), q(r.device || ""), s.hidden ?? ""].join(","));
+	});
+	const a = document.createElement("a");
+	a.href = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
+	a.download = "clicklat-" + (link && link.demo ? "demo-" : "") + new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-") + ".csv";
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+
+/* ---- charts ---- */
+const NS = "http://www.w3.org/2000/svg";
+const hover = { scatter: null, hist: null };
+const H = 280, M = { l: 48, r: 14, t: 14, b: 40 };
+
+function plot(id, name) {
+	const box = $(id), svg = document.createElementNS(NS, "svg"), tip = document.createElement("div"), empty = document.createElement("div");
+	svg.setAttribute("role", "img");
+	svg.tabIndex = 0;
+	tip.className = "tip";
+	tip.setAttribute("aria-live", "polite");
+	tip.hidden = true;
+	empty.className = "empty";
+	box.append(svg, tip, empty);
+	const c = { id, box, svg, tip, empty, items: [] };
+	const set = i => { hover[id] = i === null || !c.items[i] ? null : c.items[i].key; redraw(); };
+	svg.addEventListener("pointermove", e => {
+		const r = svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+		let best = null, bd = c.reach ** 2;
+		c.items.forEach((it, i) => {
+			const d = it.w ? (Math.abs(x - it.x) <= it.w / 2 && y > M.t && y < H - M.b ? 0 : Infinity) : (x - it.x) ** 2 + (y - it.y) ** 2;
+			if (d < bd) { bd = d; best = i; }
+		});
+		set(best);
+	});
+	svg.addEventListener("pointerleave", () => set(null));
+	svg.addEventListener("blur", () => set(null));
+	svg.addEventListener("keydown", e => {
+		const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+		if (!step || !c.items.length) return;
+		e.preventDefault();
+		const i = c.items.findIndex(it => it.key === hover[id]);
+		set(i < 0 ? c.items.length - 1 : Math.min(Math.max(i + step, 0), c.items.length - 1));
+	});
+	new ResizeObserver(redraw).observe(box);
+	return c;
+}
+const el = (tag, at, text) => {
+	const n = document.createElementNS(NS, tag);
+	for (const k in at) n.setAttribute(k, at[k]);
+	if (text !== undefined) n.textContent = text;
+	return n;
+};
+function frame(c, message, label) {
+	c.svg.replaceChildren();
+	c.items = [];
+	c.svg.setAttribute("aria-label", label);
+	c.empty.hidden = !message;
+	c.empty.textContent = message || "";
+	return c.box.clientWidth;
+}
+function showTip(c, W, value, note) {
+	const it = c.items.find(i => i.key === hover[c.id]);
+	c.tip.hidden = !it;
+	if (!it) return null;
+	const b = document.createElement("b"), s = document.createElement("span");
+	b.textContent = value(it);
+	s.textContent = note(it);
+	c.tip.replaceChildren(b, s);
+	const w = c.tip.offsetWidth, h = c.tip.offsetHeight;
+	c.tip.style.left = Math.min(Math.max(it.x - w / 2, 0), W - w) + "px";
+	c.tip.style.top = (it.y - h - 12 < 0 ? it.y + 14 : it.y - h - 12) + "px";
+	return it;
+}
+const dec = step => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+
+const scatter = plot("scatter");
+scatter.reach = 30;
+function drawScatter(list, sum) {
+	const R = 66;	/* room for the average's label, beside the dots */
+	const W = frame(scatter, sum ? "" : `Each ${noun(1)} will appear here as a dot.`,
+		sum ? `Latency of ${sum.n} ${noun(sum.n)}, average ${Core.ms(sum.mean)} ms, from ${Core.ms(sum.min)} to ${Core.ms(sum.max)} ms. Arrow keys step through them.` : `No ${noun()} yet`);
+	scatter.tip.hidden = !sum;
+	if (!sum || W < 100) return;
+	const pad = Math.max((sum.max - sum.min) * .08, 50) / 1000;
+	const lo = sum.min >= 0 ? Math.max(0, sum.min / 1000 - pad) : sum.min / 1000 - pad, hi = sum.max / 1000 + pad;
+	const n0 = list[0].n, n1 = Math.max(list[list.length - 1].n, n0 + 9);
+	const x = n => M.l + 8 + (n - n0) / (n1 - n0) * (W - M.l - R - 16), y = v => H - M.b - (v - lo) / (hi - lo) * (H - M.t - M.b);
+	const yt = Core.ticks(lo, hi, 5), xt = Core.ticks(n0, n1, Math.max(2, Math.floor(W / 110)));
+	for (const v of yt.at) {
+		scatter.svg.append(el("line", { x1: M.l, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--grid)" }),
+			el("text", { x: M.l - 8, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(dec(yt.step))));
+	}
+	scatter.svg.append(el("line", { x1: M.l, x2: W - R, y1: H - M.b, y2: H - M.b, stroke: "var(--axis)" }));
+	for (const v of xt.at) if (Number.isInteger(+v.toFixed(6))) scatter.svg.append(el("text", { x: x(v), y: H - M.b + 17, "text-anchor": "middle" }, Math.round(v).toLocaleString("en-US")));
+	scatter.svg.append(el("text", { x: (M.l + W - R) / 2, y: H - 4, "text-anchor": "middle" }, isMotion() ? "Movement number" : "Click number"));
+	/* one path of zero-length round strokes: thousands of dots stay cheap */
+	let d = "";
+	for (const s of list) {
+		const px = x(s.n), py = y(s.us / 1000);
+		scatter.items.push({ key: s.n, x: px, y: py, s });
+		d += `M${px.toFixed(1)} ${py.toFixed(1)}h0`;
+	}
+	const many = list.length > 400;
+	scatter.svg.append(el("path", { d, stroke: "var(--series)", "stroke-width": many ? 5 : 8, "stroke-linecap": "round", opacity: many ? .55 : .75 }));
+	const ya = y(sum.mean / 1000);
+	if (sum.n > 1) scatter.svg.append(el("line", { x1: M.l, x2: W - R, y1: ya, y2: ya, stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
+		el("text", { x: W - R + 8, y: ya - 3 }, "Average"), el("text", { class: "avg", x: W - R + 8, y: ya + 12 }, Core.ms(sum.mean)));
+	const it = showTip(scatter, W, i => Core.ms(i.s.us) + " ms", i => noun(1) + " " + i.s.n.toLocaleString("en-US") + (i.s.hidden === null ? "" : `, hidden ${i.s.hidden.toFixed(1)} µs`));
+	if (it) scatter.svg.append(el("circle", { cx: it.x, cy: it.y, r: 6, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2 }));
+}
+
+const hist = plot("hist");
+hist.reach = 1;
+function drawHist(sum) {
+	const few = !sum || sum.n < 5;
+	const W = frame(hist, few ? `Appears after 5 ${noun()}.` : "", few ? `Not enough ${noun()} yet` : `How ${sum.n} ${noun(sum.n)} spread, median ${Core.ms(sum.median)} ms. Arrow keys step through the bars.`);
+	$("histNote").hidden = true;
+	hist.tip.hidden = few;
+	if (few || W < 100) return;
+	const plotW = W - M.l - M.r, h = Core.histogram(sum, Math.floor(plotW / 15)), n = Math.max(h.bins.length, 8);
+	const from = h.bins[0].from - (n - h.bins.length) / 2 * h.width, x = v => M.l + (v - from) / (n * h.width) * plotW;
+	const top = Math.max(...h.bins.map(b => b.count)), yt = Core.ticks(0, top * 1.05, 4), y = v => H - M.b - v / (top * 1.05) * (H - M.t - M.b);
+	for (const v of yt.at) if (Number.isInteger(v)) {
+		hist.svg.append(el("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), stroke: "var(--grid)" }),
+			el("text", { x: M.l - 8, y: y(v) + 4, "text-anchor": "end" }, v.toLocaleString("en-US")));
+	}
+	const slot = plotW / n, w = Math.min(slot - 2, 24);
+	h.bins.forEach((b, i) => {
+		const cx = x((b.from + b.to) / 2), ty = y(b.count), bh = H - M.b - ty, r = Math.min(4, w / 2, bh);
+		hist.items.push({ key: i, x: cx, y: ty, w: slot, b });
+		if (b.count) hist.svg.append(el("path", { fill: "var(--series)", opacity: hover.hist === null || hover.hist === i ? 1 : .6,
+			d: `M${cx - w / 2} ${H - M.b}v${-(bh - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${bh - r}z` }));
+	});
+	hist.svg.append(el("line", { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b, stroke: "var(--axis)" }));
+	const xt = Core.ticks(from, from + n * h.width, Math.max(2, Math.floor(plotW / 70)));
+	for (const v of xt.at) if (x(v) > M.l + 8 && x(v) < W - M.r - 8) hist.svg.append(el("text", { x: x(v), y: H - M.b + 17, "text-anchor": "middle" }, v.toFixed(dec(xt.step))));
+	hist.svg.append(el("text", { x: M.l + plotW / 2, y: H - 4, "text-anchor": "middle" }, "Latency (ms)"));
+	const p = dec(h.width) + (String(h.width / 10 ** Math.floor(Math.log10(h.width))).length > 1 ? 1 : 0);
+	showTip(hist, W, i => i.b.count.toLocaleString("en-US") + " " + noun(i.b.count), i => i.b.from.toFixed(p) + " to " + i.b.to.toFixed(p) + " ms");
+	if (h.above) {
+		$("histNote").hidden = false;
+		$("histNote").textContent = `${h.above} slower ${noun(h.above)} ${h.above === 1 ? "is" : "are"} not drawn here (above ${h.bins[h.bins.length - 1].to.toFixed(p)} ms).`;
+	}
+}
+
+/* ---- page ---- */
+const tile = (key, value, unit) => {
+	const d = document.createElement("div"), k = document.createElement("dt"), v = document.createElement("dd");
+	k.className = "k"; v.className = "v";
+	k.textContent = key; v.textContent = value;
+	if (unit && value !== "–") { const u = document.createElement("small"); u.textContent = unit; v.append(u); }
+	d.append(k, v);
+	return d;
+};
+
+function statusLine() {
+	if (problem) return ["bad", problem];
+	if (!link) {
+		if (!navigator.serial) return ["bad", isSecureContext ? "This browser cannot open serial ports. Use Chrome or Edge on a computer." : "Serial ports need a secure page: open this file directly, or through http://localhost."];
+		return ["off", wanted ? "Board unplugged. It reconnects by itself when it is back." : "Plug the board's P7 port into this computer, then connect."];
+	}
+	if (reason) return ["bad", "Mouse not usable: " + reason];
+	if (!setup) return ["wait", "Connected, waiting for the board to answer"];
+	if (!device) return ["wait", "Board connected. Plug the mouse or dongle into P6."];
+	return ["ok", "Board and mouse connected"];
+}
+
+const MBIT = { "high speed": "480", "full speed": "12", "low speed": "1.5" };
+function drawDevice() {
+	const whole = v => Math.round(v).toLocaleString("en-US");
+	$("dev").hidden = !link || !setup;
+	$("devName").textContent = device ? device.name.trim() || "Unnamed mouse" : reason ? "Not usable" : "None";
+	$("devNote").textContent = device ? `USB ID ${device.id}, interface ${device.itf}` + (device.reportId ? `, report ID ${device.reportId}` : "")
+		: reason ? reason[0].toUpperCase() + reason.slice(1) : "Plug the mouse or its dongle into P6.";
+	$("devTiles").replaceChildren(...(device ? [
+		tile("Polling rate", whole(1e6 / device.intervalUs), "Hz"),
+		tile("USB speed", MBIT[device.speed] || "–", "Mbit/s"),
+		tile("Buttons", whole(device.buttons)),
+		tile("Reports now", usbRate ? whole(usbRate.reports) : "–", "/s"),
+		tile("Peak reports", usbRate ? whole(peak) : "–", "/s"),
+	] : []));
+}
+
+/* One line under the results: what the hidden time does to them. */
+function lampNote(list, fix) {
+	if (fix) {
+		const some = fix.n < list.length, whose = some ? "The true average of these" : "The true average";
+		return (some ? `Hidden time and corrected average cover ${fix.n.toLocaleString("en-US")} of ${list.length.toLocaleString("en-US")} ${noun()}. ` : "")
+			+ (fix.hidden ? `${whose} is between ${Core.ms(fix.lo)} and ${Core.ms(fix.hi)} ms: a press stays unseen until the switch lamp's next pulse. The corrected average adds half the hidden time.`
+				: `${whose} is ${Core.ms(fix.lo)} ms: the switch lamp was steadily lit, so nothing is hidden.`);
+	}
+	if (isMotion()) return "";
+	if (!lamp || lamp.lit === "not used") return "A mouse with pulsed optical switches reads too low, by an unknown amount, unless PB0 is wired to the switch lamp.";
+	if (!list.length) return "";
+	return "Hidden time unknown, so these results may be too low: " + (setup && setup.auto ? "it cannot be measured with auto-click on."
+		: lamp.periodUs === null ? "no lamp pulses on PB0. Check the wire and the switch lamp setting." : "no lamp pulse was seen before these clicks.");
+}
+
+function draw() {
+	dirty = false;
+	const [s, text] = statusLine();
+	$("state").dataset.s = s;
+	if ($("stateText").textContent !== text) $("stateText").textContent = text;
+	$("demoTag").hidden = !(link && link.demo);
+	drawDevice();
+	$("demo").hidden = !!link;
+	$("connect").textContent = !link ? "Connect board" : link.demo ? "Stop demo" : "Disconnect";
+	$("connect").disabled = !link && !navigator.serial;
+	for (const id of ["auto", "edge", "pull", "timing"]) $(id).disabled = !link || !setup;
+	$("lamp").disabled = !link || !lamp;	/* older firmware has no PB0 input */
+	if (lamp && document.activeElement !== $("lamp")) $("lamp").value = lamp.lit;
+	for (const id of ["clear", "reenum", "dump"]) $(id).disabled = !link;
+	$("save").disabled = !runs.some(r => r.samples.length);
+	if (setup) {
+		$("auto").setAttribute("aria-pressed", setup.auto);
+		$("auto").textContent = (isMotion() ? "Pulse PA1: " : "Auto-click: ") + (setup.auto ? "on" : "off");
+		for (const id of ["edge", "pull", "timing"]) if (document.activeElement !== $(id)) $(id).value = setup[id];
+	}
+
+	const Noun = isMotion() ? "Movement" : "Click";
+	$("motionHint").hidden = !isMotion();
+	$("scatterTitle").textContent = `Latency of each ${noun(1)} (ms)`;
+	$("histTitle").textContent = Noun + "s by latency";
+	$("tableTitle").textContent = `Table of ${noun()}`;
+	const all = run().samples, w = +$("window").value, list = w ? all.slice(-w) : all;
+	const sum = Core.summary(list.map(x => x.us));
+	const last = all[all.length - 1];
+	$("lastKey").textContent = `Last ${noun(1)}` + (last ? ", number " + last.n.toLocaleString("en-US") : "");
+	$("last").textContent = last ? Core.ms(last.us) : "–";
+	if (last) { const u = document.createElement("small"); u.textContent = "ms"; $("last").append(u); }
+	const f = (v, min) => sum && sum.n >= (min || 1) ? Core.ms(sum[v]) : "–";
+	$("tiles").replaceChildren(tile("Average", f("mean"), "ms"), tile("Median", f("median"), "ms"), tile("Std deviation", f("sd", 2), "ms"),
+		tile("Fastest", f("min"), "ms"), tile("Slowest", f("max"), "ms"), tile("95% are below", f("p95", 20), "ms"),
+		tile(Noun + (w && all.length > w ? "s shown" : "s"), list.length.toLocaleString("en-US")),
+		tile(`Missed ${noun()}`, counts ? counts.missed.toLocaleString("en-US") : "–"));
+	const fix = Core.correction(list), note = lampNote(list, fix);
+	if (fix) $("tiles").append(tile("Average hidden time", fix.hidden.toFixed(1), "µs"), tile("Corrected average", Core.ms(fix.mean), "ms"));
+	$("lampNote").hidden = !note;
+	$("lampNote").textContent = note;
+	drawScatter(list, sum);
+	drawHist(sum);
+
+	const u = $("usb"), item = (t, alert) => { const e = document.createElement("span"); e.textContent = (alert ? "⚠ " : "") + t; if (alert) e.className = "alert"; return e; };
+	const parts = [];
+	const rate = v => Math.round(v).toLocaleString("en-US");
+	if (setup) parts.push(item(`PA0 is ${setup.level} (${(setup.level === "high") === (setup.edge === "rising") ? "pressed" : "released"})`));
+	if (lamp && lamp.lit !== "not used") parts.push(item(lamp.periodUs === null ? "No switch lamp pulses" : `Switch lamp pulses every ${lamp.periodUs.toLocaleString("en-US")} µs`));
+	if (usbRate) parts.push(item(`${rate(usbRate.polls)} polls/s`));
+	if (usb) parts.push(item(`${usb.errors.toLocaleString("en-US")} USB errors`, usb.errors > 0), item(`${usb.repeats.toLocaleString("en-US")} repeated packets`), item(`${usb.overruns.toLocaleString("en-US")} reports lost in the board`, usb.overruns > 0));
+	if (counts && counts.orphan) parts.push(item(`${counts.orphan.toLocaleString("en-US")} reports without an edge on PA0`));
+	if (!parts.length) parts.push(item("USB counters appear here once the board answers."));
+	u.replaceChildren(...parts);
+
+	$("hiddenCol").hidden = !fix;
+	if ($("tableBox").open) {
+		$("rows").replaceChildren(...list.slice(-200).reverse().map(x => {
+			const tr = document.createElement("tr");
+			for (const t of [x.n.toLocaleString("en-US"), x.us.toFixed(1), ...(fix ? [x.hidden === null ? "–" : x.hidden.toFixed(1)] : []), x.time.toLocaleTimeString()]) tr.append(Object.assign(document.createElement("td"), { textContent: t }));
+			return tr;
+		}));
+	}
+	const log = $("log"), box = log.parentElement, end = box.scrollTop + box.clientHeight >= box.scrollHeight - 4, lt = logLines.join("\n") || "Nothing yet.";
+	if (log.textContent !== lt) { log.textContent = lt; if (end) box.scrollTop = box.scrollHeight; }
+}
+function redraw() {
+	if (dirty) return;
+	dirty = true;
+	requestAnimationFrame(draw);
+}
+$("tableBox").addEventListener("toggle", redraw);
+newRun();
+redraw();
+if (location.hash === "#demo") startDemo();
+</script>
+</body>
+</html>
